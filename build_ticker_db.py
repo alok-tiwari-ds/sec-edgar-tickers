@@ -16,8 +16,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("build_ticker_db")
 
-DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tickers.db")
-USER_AGENT = "ticker2cusip your-email@example.com"
+USER_AGENT = f"ticker2cusip {os.environ.get('SEC_API_USER_EMAIL', 'your-email@example.com')}"
 
 def get_company_tickers():
     logger.info(f"Fetching company_tickers.json from SEC... using User-Agent: {USER_AGENT}")
