@@ -54,6 +54,24 @@ def extract_shares_from_facts(facts_json, cik):
     records = {}
     facts = facts_json.get("facts", {})
     
+    # Check for multi-class structure in the primary cover page tag
+    dei_shares_facts = facts.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+    
+    # Analyze if multiple distinct segments (classes) exist for the same filing date
+    classes_per_filing = {}
+    for dp in dei_shares_facts:
+        filed = dp.get("filed")
+        if not filed: continue
+        # Use segment as a proxy for share class
+        seg = str(dp.get("segment", "none"))
+        if filed not in classes_per_filing:
+            classes_per_filing[filed] = set()
+        classes_per_filing[filed].add(seg)
+    
+    is_multi_class = any(len(classes) > 1 for classes in classes_per_filing.values())
+    if is_multi_class:
+        logger.info(f"CIK {cik}: Multi-class capital structure detected. Prioritizing 10-Q/10-K filings.")
+    
     target_tags = [
         ("dei", "EntityCommonStockSharesOutstanding"),
         ("us-gaap", "CommonStockSharesOutstanding"),
@@ -74,17 +92,27 @@ def extract_shares_from_facts(facts_json, cik):
                     if not end_date or val is None:
                         continue
                         
-                    if end_date < "2019-01-01":
+                    # Basic date filtering to keep data manageable
+                    if end_date < "2018-01-01":
+                        continue
+                        
+                    # If multi-class, strictly prioritize periodic reports (10-Q/K)
+                    # to avoid inconsistent snapshots from 8-Ks or other prospectus forms
+                    if is_multi_class and form not in ["10-Q", "10-K"]:
                         continue
                         
                     share_class = "common"
                     if "segment" in dp:
                         for ax, mem in dp["segment"].items():
+                            # Extract class name from XBRL members like "CommonClassAMember"
                             sc_mem = mem.split(':')[-1]
-                            share_class = sc_mem.replace("Member", "").replace("Stock", "").replace("Class", "Class ")
+                            share_class = sc_mem.replace("Member", "").replace("Stock", "").replace("Common", "")
+                            # Format for readability (e.g., "ClassA" -> "Class A")
+                            share_class = re.sub(r'([a-z])([A-Z])', r'\1 \2', share_class).strip()
 
                     key = (end_date, tag, share_class)
                     
+                    # If we have multiple entries for the same key, keep the one from the most recent filing date
                     if key in records:
                         if filed_date and records[key]['filed_date'] and filed_date > records[key]['filed_date']:
                              records[key] = {
