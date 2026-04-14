@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEC Shares Dashboard</title>
+    
+    <!-- Google Fonts for Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #0f111a;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --primary: #4f46e5;
+            --primary-hover: #6366f1;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-1: #38bdf8;
+            --accent-2: #818cf8;
+            --accent-3: #c084fc;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            transition: all 0.2s ease-in-out;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            
+            /* Modern dynamic background gradient */
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(79, 70, 229, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(56, 189, 248, 0.15) 0px, transparent 50%);
+            background-attachment: fixed;
+        }
+
+        /* Glassmorphism Container utility */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        header {
+            margin-top: 4rem;
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeInDown 0.8s ease backwards;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(to right, var(--accent-1), var(--accent-3));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        .search-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto 3rem auto;
+            z-index: 100;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 1.2rem 1.5rem;
+            font-size: 1.2rem;
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid var(--glass-border);
+            border-radius: 100px;
+            outline: none;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .search-box:focus {
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.2);
+        }
+
+        .search-box::placeholder {
+            color: var(--text-muted);
+        }
+
+        .autocomplete-results {
+            position: absolute;
+            top: 110%;
+            left: 0;
+            right: 0;
+            border-radius: 16px;
+            overflow: hidden;
+            display: none;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        .autocomplete-item {
+            padding: 1rem 1.5rem;
+            cursor: pointer;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            padding-left: 1.8rem;
+        }
+        
+        .ac-ticker {
+            font-weight: 700;
+            color: var(--accent-1);
+        }
+        .ac-name {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* Dashboard Area */
+        .dashboard-area {
+            width: 90%;
+            max-width: 1200px;
+            margin-bottom: 4rem;
+            display: none;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: slideUp 0.6s forwards;
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 2rem;
+            padding: 0 1rem;
+        }
+        
+        .company-title {
+            font-size: 2.5rem;
+        }
+        .company-ticker {
+            background: var(--primary);
+            padding: 0.2rem 0.8rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            vertical-align: middle;
+            margin-left: 1rem;
+        }
+
+        .chart-container {
+            padding: 2rem;
+            position: relative;
+            height: 500px;
+            width: 100%;
+        }
+
+        .loading-state {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--accent-1);
+            font-size: 1.2rem;
+        }
+
+        .loading-spinner {
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top-color: var(--accent-1);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem auto;
+        }
+
+        /* Animations */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media(max-width: 768px) {
+            h1 { font-size: 2.2rem; }
+            .chart-container { height: 400px; padding: 1rem; }
+            .company-title { font-size: 1.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Outstanding Shares Time-Series</h1>
+        <p class="subtitle">Search SEC corporate filings by Ticker or Name to explore equity capitalization.</p>
+    </header>
+
+    <div class="search-container">
+        <input type="text" class="search-box" id="searchInput" placeholder="Search ticker or company name... (e.g. AAPL)">
+        <div class="autocomplete-results glass-panel" id="autocompleteResults"></div>
+    </div>
+
+    <div class="dashboard-area" id="dashboardArea">
+        <div class="dashboard-header">
+            <div>
+                <h2 class="company-title" id="displayCompanyName">Apple Inc. <span class="company-ticker" id="displayTicker">AAPL</span></h2>
+            </div>
+        </div>
+        
+        <div class="chart-container glass-panel">
+            <div class="loading-state" id="loadingState">
+                <div class="loading-spinner"></div>
+                Loading SEC Facts...
+            </div>
+            <canvas id="sharesChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const resultsBox = document.getElementById('autocompleteResults');
+        const dashboardArea = document.getElementById('dashboardArea');
+        const loadingState = document.getElementById('loadingState');
+        const displayCompanyName = document.getElementById('displayCompanyName');
+        const displayTicker = document.getElementById('displayTicker');
+        
+        let typingTimer;
+        let chartInstance = null;
+
+        // Colors for different chart datasets
+        const CHART_COLORS = [
+            'rgb(56, 189, 248)',   // accent-1
+            'rgb(129, 140, 248)',  // accent-2
+            'rgb(192, 132, 252)',  // accent-3
+            'rgb(244, 114, 182)',
+            'rgb(52, 211, 153)'
+        ];
+
+        searchInput.addEventListener('input', () => {
+            clearTimeout(typingTimer);
+            const query = searchInput.value.trim();
+            
+            if(query.length < 1) {
+                resultsBox.style.display = 'none';
+                return;
+            }
+            
+            typingTimer = setTimeout(() => {
+                fetch(`/api/search?q=${encodeURIComponent(query)}`)
+                    .then(r => r.json())
+                    .then(data => {
+                        resultsBox.innerHTML = '';
+                        if(data.length === 0) {
+                            resultsBox.style.display = 'none';
+                            return;
+                        }
+                        
+                        data.forEach(item => {
+                            const div = document.createElement('div');
+                            div.className = 'autocomplete-item';
+                            div.innerHTML = `<span class="ac-ticker">${item.ticker}</span> <span class="ac-name">${item.name}</span>`;
+                            div.onclick = () => selectCompany(item);
+                            resultsBox.appendChild(div);
+                        });
+                        resultsBox.style.display = 'flex';
+                    });
+            }, 300); // 300ms debounce
+        });
+
+        // Hide autocomplete when clicking outside
+        document.addEventListener('click', (e) => {
+            if(!e.target.closest('.search-container')) {
+                resultsBox.style.display = 'none';
+            }
+        });
+
+        function selectCompany(item) {
+            searchInput.value = item.ticker;
+            resultsBox.style.display = 'none';
+            
+            // Show Dashboard Area
+            dashboardArea.style.display = 'block';
+            displayCompanyName.innerHTML = `${item.name} <span class="company-ticker">${item.ticker}</span>`;
+            
+            loadChartData(item.ticker);
+        }
+
+        function loadChartData(ticker) {
+            loadingState.style.display = 'block';
+            if (chartInstance) {
+                chartInstance.destroy();
+                chartInstance = null;
+            }
+
+            fetch(`/api/shares/${encodeURIComponent(ticker)}`)
+                .then(r => r.json())
+                .then(response => {
+                    loadingState.style.display = 'none';
+                    renderChart(response.data);
+                })
+                .catch(err => {
+                    console.error(err);
+                    loadingState.style.display = 'none';
+                    alert("Error loading data!");
+                });
+        }
+
+        function renderChart(dataObj) {
+            const ctx = document.getElementById('sharesChart').getContext('2d');
+            
+            // Extract all unique dates across all tags to form the x-axis labels
+            let allDates = new Set();
+            for (const [tag, points] of Object.entries(dataObj)) {
+                points.forEach(p => allDates.add(p.end_date));
+            }
+            
+            // Sort dates chronologically
+            const sortedDates = Array.from(allDates).sort();
+            
+            // Prepare datasets
+            const datasets = [];
+            let colorIndex = 0;
+            
+            for (const [tag, points] of Object.entries(dataObj)) {
+                // Map the data to the sorted dates. If missing, emit null so Chart.js breaks the line or interpolates
+                const dataMap = {};
+                points.forEach(p => {
+                    dataMap[p.end_date] = p.shares;
+                });
+                
+                const dataArray = sortedDates.map(d => dataMap[d] !== undefined ? dataMap[d] : null);
+                
+                const color = CHART_COLORS[colorIndex % CHART_COLORS.length];
+                
+                datasets.push({
+                    label: tag,
+                    data: dataArray,
+                    borderColor: color,
+                    backgroundColor: color.replace('rgb', 'rgba').replace(')', ', 0.1)'),
+                    borderWidth: 3,
+                    pointBackgroundColor: color,
+                    pointBorderColor: '#0f111a',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    tension: 0.3, // slight curve
+                    fill: true
+                });
+                colorIndex++;
+            }
+
+            // Custom Tooltip to format large numbers
+            const formatNumber = (num) => {
+                if(num >= 1e9) return (num / 1e9).toFixed(2) + ' B';
+                if(num >= 1e6) return (num / 1e6).toFixed(2) + ' M';
+                return num.toLocaleString();
+            };
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: sortedDates,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#f8fafc',
+                                font: { family: 'Outfit', size: 14 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 17, 26, 0.9)',
+                            titleColor: '#38bdf8',
+                            bodyColor: '#f8fafc',
+                            borderColor: 'rgba(255,255,255,0.1)',
+                            borderWidth: 1,
+                            padding: 12,
+                            bodyFont: { family: 'Outfit', size: 14 },
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) { label += ': '; }
+                                    if (context.parsed.y !== null) {
+                                        label += formatNumber(context.parsed.y) + ' shares';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255,255,255,0.05)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#94a3b8',
+                                font: { family: 'Outfit' }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(255,255,255,0.05)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#94a3b8',
+                                font: { family: 'Outfit' },
+                                callback: function(value) {
+                                    return formatNumber(value);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
