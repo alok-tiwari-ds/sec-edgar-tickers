@@ -16,7 +16,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("fetch_shares")
 
-DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tickers.db")
+DB_FILE = os.environ.get('DB_FILE', os.path.join(os.path.dirname(os.path.abspath(__file__)), "tickers.db"))
 USER_AGENT = f"ticker2cusip {os.environ.get('SEC_API_USER_EMAIL', 'your-email@example.com')}"
 BULK_ZIP_URL = "https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip"
 
