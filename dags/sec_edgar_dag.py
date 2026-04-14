@@ -1,6 +1,11 @@
+import os
 from airflow import DAG
 from airflow.operators.bash import BashOperator
 from datetime import datetime, timedelta
+
+# Define the project root relative to this DAG file
+DAG_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(DAG_DIR)
 
 default_args = {
     'owner': 'airflow',
@@ -23,12 +28,12 @@ with DAG(
 
     update_tickers_db = BashOperator(
         task_id='run_build_ticker_db',
-        bash_command='python /home/alok/.gemini/antigravity/scratch/sec-edgar-tickers/build_ticker_db.py',
+        bash_command=f'python {os.path.join(PROJECT_ROOT, "build_ticker_db.py")}',
     )
     
     update_shares_outstanding = BashOperator(
         task_id='run_fetch_shares_incremental',
-        bash_command='python /home/alok/.gemini/antigravity/scratch/sec-edgar-tickers/fetch_shares_outstanding.py --mode incremental',
+        bash_command=f'python {os.path.join(PROJECT_ROOT, "fetch_shares_outstanding.py")} --mode incremental',
     )
     
     update_tickers_db >> update_shares_outstanding
